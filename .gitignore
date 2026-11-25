@@ -1,0 +1,35 @@
+# Secrets
+.env
+*.key
+.databento_key
+
+# Market data (Databento licence forbids redistribution) and derived data
+data/
+*.dbn
+*.dbn.zst
+*.parquet
+*.feather
+*.csv.gz
+
+# Personal trading records (journal exports, ledgers). Keep them out of the repo.
+journal*/
+notion*/
+*notion*.csv
+*ledger*.csv
+jobs.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
