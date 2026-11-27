@@ -23,7 +23,7 @@ sell them. It grew out of discretionary and systematic work on CME futures
 
 | Module | Purpose |
 |---|---|
-| `edgelab.data` | Convert Databento files (OHLCV-1m, TBBO) to parquet with hashes and quality reports |
+| `edgelab.data` | **Ready.** Quality report and roll detection for OHLCV-1m, TBBO event-window validation, SHA-256 manifests |
 | `edgelab.news` | Event study around scheduled news (FOMC, CPI, NFP...) and a tick-level straddle simulator |
 | `edgelab.validation` | Bootstrap CIs, Deflated Sharpe, walk-forward, overfitting probability |
 | `edgelab.apex` | Monte Carlo of prop-firm rules (trailing drawdown, target, trade limits) |
