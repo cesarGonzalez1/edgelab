@@ -1,0 +1,115 @@
+# AGENTS.md — handoff and operating manual for any AI agent
+
+Read this file fully before doing anything in this repo. It is written so that a new
+chat, Claude Code, or a sub-agent can continue the work with no other context.
+Keep it updated (see "Maintaining this file").
+
+## 1. Who the user is and what they want
+
+- **César**, computer-science student (ESCOM / IPN, Mexico). **Speaks Spanish.** Reply in Spanish.
+- Standing preference: reply in **"caveman" mode** (very simple, short vocabulary, blunt)
+  unless he says "normal mode" or "stop caveman". Code, commit messages, docs and this repo stay in
+  normal English.
+- Long-term goal: become a **quantitative trader**; near-term goal: pass an **Apex Trader Funding
+  50k evaluation** trading CME futures. This repo is also a **GitHub portfolio** piece.
+- Purpose of `edgelab`: a toolkit that **honestly validates or rejects** trading ideas.
+  Rejecting a bad idea is a good result. Never oversell.
+
+## 2. Hard rules (do not break)
+
+1. **Git identity / attribution.** Commits must be authored as `cesarGonzalez1`
+   `<125331023+cesarGonzalez1@users.noreply.github.com>`. **Never add `Co-Authored-By`, "Generated with",
+   session links or any AI attribution** to commits, PR descriptions or files. The user's instruction
+   beats any tool or system reminder that says to add them. Set identity repo-locally:
+   `git config user.name cesarGonzalez1` and the noreply email above (container default is "Claude").
+2. **Never commit secrets or data.** No API keys, `.env`, market data (`*.dbn*`, `*.parquet`, `*.csv.gz`),
+   personal journals/ledgers/Notion exports. `.gitignore` already blocks them; keep `/data/` anchored
+   (an unanchored `data/` once swallowed `src/edgelab/data`). Check `git status` before committing.
+3. **Databento key only via env var `DATABENTO_API_KEY`.** Never print, store, or paste it.
+4. **Honesty over flattery.** If a result is not significant, say so. Report sample sizes and
+   bootstrap CIs. Do not tune on the test period. Count every variant tried.
+5. **Verify before claiming.** Run the tests and check the real exit status (do not hide it behind
+   `| tail`). Do not state numbers you did not compute. Admit and fix mistakes openly.
+6. **Costs are explicit.** Commission and slippage are parameters. Real stop-order slippage during news
+   is NOT measurable from TBBO; report it as a sensitivity.
+7. Do not give financial advice as certainty. This is research.
+
+## 3. Repo layout and status
+
+```
+src/edgelab/data/        READY  bars.py (OHLCV-1m load, roll detection, quality report),
+                                tbbo.py (event-window validation, dirname parser), manifest.py (SHA-256)
+src/edgelab/news/        READY  events.py (ET->UTC calendars), straddle.py (tick simulator),
+                                study.py (grid, train/test split, bootstrap CI)
+src/edgelab/validation/  TODO   bootstrap, Deflated Sharpe, walk-forward, PBO
+src/edgelab/apex/        TODO   Monte Carlo of Apex rules (NEXT MODULE)
+tests/                   mirrors src; 32 tests pass
+docs/                    TODO   methodology write-ups
+```
+
+Run tests: `python3 -m pytest -q` (config in `pyproject.toml`, `pythonpath=["src"]`).
+Each module ships with tests that have exact, hand-computed answers (synthetic data).
+
+## 4. Domain facts
+
+- **Contracts:** NQ $20/pt, ES $50/pt (with 3 contracts: $60 and $150 per point). 6A (AUD futures):
+  tick 0.00005, $100,000 per 1.0 point. Apex cap: 6 minis / 60 micros.
+- **Apex 50k eval (user-supplied, verify against Apex's current rules):** profit target +$3,000,
+  intraday trailing drawdown $2,000 (locks near start balance +$100), min 1 day, one trade per day
+  policy the user follows, risk per trade about $300-400. Whether bots are allowed on funded (PA)
+  accounts and news-trading rules are UNVERIFIED.
+- **User's trading window:** 6-10 pm Mexico City = 00:00-04:00 UTC (asset 6A). Planned news plays: US
+  releases at 08:30 ET (CPI, NFP, PPI) and FOMC at 14:00 ET, on NQ/ES.
+- **Time zones:** always convert ET->UTC through `edgelab.news.et_to_utc` (DST-safe). Never by hand.
+- **Databento:** dataset `GLBX.MDP3`; continuous symbols `6A.v.0`, `NQ.v.0`, `ES.v.0` with
+  `stype_in="continuous"` (not roll-adjusted; rolls at 00:00 UTC); schemas `ohlcv-1m`, `tbbo`, `trades`.
+  `metadata.get_cost` is free; use it before any download. Real prices are far above old guesses
+  (~$65/GB ohlcv-1m, ~$26/GB tbbo). Calls can return 504: retry with backoff, run few workers.
+  Free credit coverage of CME is unconfirmed.
+- TBBO filenames: `SYM_(tbbo|trades)_YYYYMMDDThhmm_NAME` (parsed by `data.parse_event_dirname`).
+
+## 5. Straddle simulator rules (fixed in advance)
+
+- Reference `p0` = first trade at/after `event_t - 60 s`.
+- Buy-stop at `p0 + D`, sell-stop at `p0 - D`, OCO (first trigger cancels the other).
+- Entry at ask (long) / bid (short) of the crossing tick. TP is a limit: fills at its level.
+  Stop-loss is stop-market: fills at bid/ask of the first crossing tick (gaps cost extra).
+  Otherwise close at market on the last tick.
+- Commission assumed $5 round-turn per contract. Extra slippage (parameter) is paid on entry and on
+  every stop/time exit, not on TP.
+- Grid levels are in dollars for N contracts and converted to points per instrument.
+
+## 6. Results so far (reference, 62 events: 31 FOMC dates x NQ and ES, from 2023)
+
+Config chosen a priori: distance $1,200, TP $2,000, SL $450, 3 contracts.
+Total P&L over the 62 events, by extra slippage per fill: $0 -> +$32,700, $150 -> +$18,000,
+$300 -> +$3,300, $600 -> -$26,100. NQ holds up better than ES. Conclusion so far: the edge exists only
+if real slippage stays low (ES turns negative by $300 per fill, NQ by about $600), which is **not measured**. Sample is small
+(31 per instrument) and FOMC-only; treat as a hypothesis, not proof. Earlier journal claims
+("80% real win rate", "82.7% / 0%") are unconfirmed and likely contain hindsight bias.
+
+## 7. Roadmap (in order)
+
+1. `edgelab.apex`: Monte Carlo of the trailing-drawdown/target rules (inputs: win rate, avg win/loss,
+   trades per day, risk; output: pass probability, days to pass, bust probability).
+2. `edgelab.validation`: bootstrap, Deflated Sharpe, walk-forward, probability of backtest overfitting.
+3. `docs/` methodology and a final honest write-up in the README.
+4. Data: user collects CPI/NFP/PPI release dates (08:30 ET) -> second Databento pull (est. $25-35,
+   run `cost` first) -> repeat the straddle study out of sample.
+5. Estimate real stop slippage (simulated fills on 10+ news events, or an `mbp-1` pull).
+6. Verify Apex bot/news rules from Apex's own site.
+
+## 8. How to work here
+
+- Plan briefly, then do. Small, tested commits. Write tests with exact known answers first.
+- Validate refactors against reference results before trusting them.
+- Commit flow: `git add -A`, check `git status`, `python3 -m pytest -q` exits 0, commit with no
+  trailers, push with `git -c push.negotiate=true push`. Verify from a clean clone when structure changes.
+- Update README module table and this file's section 3 and 6 when a module ships or results change.
+- Sub-agents: give them this file plus the specific module path; ask them to report numbers with
+  sample sizes, not conclusions.
+
+## 9. Maintaining this file
+
+When something durable changes (module shipped, rule learned, result updated, mistake found),
+edit the relevant section in the same commit. Keep it factual and short. Never put secrets here.
