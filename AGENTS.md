@@ -41,13 +41,14 @@ src/edgelab/data/        READY  bars.py (OHLCV-1m load, roll detection, quality 
                                 tbbo.py (event-window validation, dirname parser), manifest.py (SHA-256)
 src/edgelab/news/        READY  events.py (ET->UTC calendars), straddle.py (tick simulator),
                                 study.py (grid, train/test split, bootstrap CI)
-src/edgelab/validation/  TODO   bootstrap, Deflated Sharpe, walk-forward, PBO
-src/edgelab/apex/        TODO   Monte Carlo of Apex rules (NEXT MODULE)
+src/edgelab/validation/  TODO   bootstrap, Deflated Sharpe, walk-forward, PBO (NEXT MODULE)
+src/edgelab/apex/        READY  rules.py (ApexRules), trades.py (ParametricTrades, EmpiricalTrades),
+                                montecarlo.py (simulate_eval, sweep, wilson_ci)
 scripts/                 databento_plan.py (cost/submit/fetch, run from repo root, writes to data/raw/databento),
                          make_events.py (ET calendar csv -> UTC events csv)
 calendars/               event calendars in ET (events_et.csv); CPI/NFP/PPI dates still to be collected
 data/                    LOCAL ONLY, gitignored (Databento downloads, events csv, journals)
-tests/                   mirrors src; 32 tests pass
+tests/                   mirrors src; 43 tests pass
 docs/                    TODO   methodology write-ups
 ```
 
@@ -72,6 +73,14 @@ Each module ships with tests that have exact, hand-computed answers (synthetic d
   Free credit coverage of CME is unconfirmed.
 - TBBO filenames: `SYM_(tbbo|trades)_YYYYMMDDThhmm_NAME` (parsed by `data.parse_event_dirname`).
 
+## 4b. Apex Monte Carlo semantics
+
+One step = one trading day, one trade with probability `p_trade_day`. Per trade: best open profit (mfe)
+first raises peak and floor (floor = min(peak - trailing_drawdown, start + lock_buffer)); then worst
+open loss (mae) busts if equity <= floor; else the trade closes and the target is checked on the closed balance.
+Defaults (`ApexRules`) are user-supplied assumptions, `max_days=60` is NOT an Apex fact. Default
+`win_mae_frac=loss_mfe_frac=0` and pnl-only bootstrap are optimistic: run sensitivities.
+
 ## 5. Straddle simulator rules (fixed in advance)
 
 - Reference `p0` = first trade at/after `event_t - 60 s`.
@@ -92,10 +101,15 @@ if real slippage stays low (ES turns negative by $300 per fill, NQ by about $600
 (31 per instrument) and FOMC-only; treat as a hypothesis, not proof. Earlier journal claims
 ("80% real win rate", "82.7% / 0%") are unconfirmed and likely contain hindsight bias.
 
+Apex Monte Carlo on those same trades (bootstrap, 60 news-trades allowed, 20k sims; one step = one
+trade): NQ pass probability by extra slippage $0/$150/$300/$600 = 86%/64%/43%/20%; ES = 81%/46%/27%/9%.
+Caveats: the simulation interval only reflects simulation noise, NOT the uncertainty of having 30 events;
+intratrade open profit/loss was not recorded, so floor-raising by open profit is understated (optimistic);
+FOMC alone is only ~8 events/year, so this needs CPI/NFP/PPI dates to be usable in practice.
+
 ## 7. Roadmap (in order)
 
-1. `edgelab.apex`: Monte Carlo of the trailing-drawdown/target rules (inputs: win rate, avg win/loss,
-   trades per day, risk; output: pass probability, days to pass, bust probability).
+1. DONE `edgelab.apex`.
 2. `edgelab.validation`: bootstrap, Deflated Sharpe, walk-forward, probability of backtest overfitting.
 3. `docs/` methodology and a final honest write-up in the README.
 4. Data: user collects CPI/NFP/PPI release dates (08:30 ET) -> second Databento pull (est. $25-35,
