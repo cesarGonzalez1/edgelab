@@ -24,7 +24,7 @@ def et_to_utc(df: pd.DataFrame) -> pd.DataFrame:
         {
             "event_utc": local.dt.tz_convert("UTC"),
             "name": df["nombre"].to_numpy(),
-            "weekend": (local.dt.weekday >= 5).to_numpy(),
+            "weekend": (local.dt.day_of_week >= 5).to_numpy(),
         }
     )
     return out.drop_duplicates(["event_utc", "name"]).sort_values("event_utc").reset_index(drop=True)
