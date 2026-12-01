@@ -43,6 +43,10 @@ src/edgelab/news/        READY  events.py (ET->UTC calendars), straddle.py (tick
                                 study.py (grid, train/test split, bootstrap CI)
 src/edgelab/validation/  TODO   bootstrap, Deflated Sharpe, walk-forward, PBO
 src/edgelab/apex/        TODO   Monte Carlo of Apex rules (NEXT MODULE)
+scripts/                 databento_plan.py (cost/submit/fetch, run from repo root, writes to data/raw/databento),
+                         make_events.py (ET calendar csv -> UTC events csv)
+calendars/               event calendars in ET (events_et.csv); CPI/NFP/PPI dates still to be collected
+data/                    LOCAL ONLY, gitignored (Databento downloads, events csv, journals)
 tests/                   mirrors src; 32 tests pass
 docs/                    TODO   methodology write-ups
 ```
