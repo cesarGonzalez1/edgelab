@@ -41,14 +41,14 @@ src/edgelab/data/        READY  bars.py (OHLCV-1m load, roll detection, quality 
                                 tbbo.py (event-window validation, dirname parser), manifest.py (SHA-256)
 src/edgelab/news/        READY  events.py (ET->UTC calendars), straddle.py (tick simulator),
                                 study.py (grid, train/test split, bootstrap CI)
-src/edgelab/validation/  TODO   bootstrap, Deflated Sharpe, walk-forward, PBO (NEXT MODULE)
+src/edgelab/validation/  READY  bootstrap.py, sharpe.py (PSR/DSR), walkforward.py, pbo.py, report.py (edge_report)
 src/edgelab/apex/        READY  rules.py (ApexRules), trades.py (ParametricTrades, EmpiricalTrades),
                                 montecarlo.py (simulate_eval, sweep, wilson_ci)
 scripts/                 databento_plan.py (cost/submit/fetch, run from repo root, writes to data/raw/databento),
                          make_events.py (ET calendar csv -> UTC events csv)
 calendars/               event calendars in ET (events_et.csv); CPI/NFP/PPI dates still to be collected
 data/                    LOCAL ONLY, gitignored (Databento downloads, events csv, journals)
-tests/                   mirrors src; 43 tests pass
+tests/                   mirrors src; 58 tests pass
 docs/                    TODO   methodology write-ups
 ```
 
@@ -107,10 +107,16 @@ Caveats: the simulation interval only reflects simulation noise, NOT the uncerta
 intratrade open profit/loss was not recorded, so floor-raising by open profit is understated (optimistic);
 FOMC alone is only ~8 events/year, so this needs CPI/NFP/PPI dates to be usable in practice.
 
+Validation module applied to Trading's V17 (6A real, 458 trades, costo real 1 tick, from its trades.csv):
+mean -0.116R, bootstrap CI [-0.24,+0.01], block-10 bootstrap CI [-0.23,+0.00], PSR vs 0 = 3.6%
+(probability the true per-trade Sharpe is above 0), DSR with 5 trials (V13..V17) = 0.9%. Consistent with
+"no detectable edge on real 6A"; nothing here supports tuning V18. Trial Sharpes for V13..V16 come from their
+saved trades.csv (older cost model), so the DSR is approximate.
+
 ## 7. Roadmap (in order)
 
 1. DONE `edgelab.apex`.
-2. `edgelab.validation`: bootstrap, Deflated Sharpe, walk-forward, probability of backtest overfitting.
+2. DONE `edgelab.validation` (no scipy: uses statistics.NormalDist).
 3. `docs/` methodology and a final honest write-up in the README.
 4. Data: user collects CPI/NFP/PPI release dates (08:30 ET) -> second Databento pull (est. $25-35,
    run `cost` first) -> repeat the straddle study out of sample.
