@@ -61,8 +61,16 @@ def simulate_straddle(
     event_t: np.datetime64,
     cfg: StraddleConfig,
     arm_seconds: float = 60.0,
+    latency_ms: float = 0.0,
 ) -> StraddleResult:
-    """Simulate one event. Arrays must be time-sorted and aligned (same length)."""
+    """Simulate one event. Arrays must be time-sorted and aligned (same length).
+
+    ``latency_ms`` delays every market-type order: when a stop is triggered (entry or
+    stop-loss) the order reaches the market ``latency_ms`` later and fills at the best
+    bid/ask quoted at the first tick at or after that moment. The take-profit limit is
+    placed after the delayed entry. 0 reproduces the instant-fill model.
+    """
+    lat = np.timedelta64(int(latency_ms * 1e6), "ns")
     arm = np.datetime64(event_t, "ns") - np.timedelta64(int(arm_seconds * 1e9), "ns")
     keep = ts >= arm
     if not keep.any():
@@ -78,6 +86,10 @@ def simulate_straddle(
     long = i_up < i_dn
     i = i_up if long else i_dn
     premature = bool(ts[i] < np.datetime64(event_t, "ns"))
+    if latency_ms > 0:
+        i = int(np.searchsorted(ts, ts[i] + lat, side="left"))
+        if i >= len(ts) - 1:
+            return StraddleResult(filled=False)
     rest = price[i + 1:]
 
     if long:
@@ -96,6 +108,8 @@ def simulate_straddle(
         exit_price = entry + cfg.take_profit if long else entry - cfg.take_profit; reason = "tp"
     else:
         j = i + 1 + i_sl
+        if latency_ms > 0:
+            j = min(int(np.searchsorted(ts, ts[j] + lat, side="left")), len(ts) - 1)
         exit_price = float(bid[j] if long else ask[j]); reason = "stop"
 
     pnl = (exit_price - entry) if long else (entry - exit_price)

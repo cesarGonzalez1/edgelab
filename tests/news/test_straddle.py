@@ -79,3 +79,21 @@ def test_no_ticks_after_arm():
     ts, p, b, a = ticks([100, 110], start_offset_s=-3600)
     r = simulate_straddle(ts[:1], p[:1], b[:1], a[:1], T0, CFG)
     assert not r.filled
+
+
+def test_latency_zero_matches_default_and_delays_fill():
+    import numpy as np
+    from edgelab.news.straddle import StraddleConfig, simulate_straddle
+    t0 = np.datetime64("2024-01-05T13:30:00", "ns")
+    ts = t0 + np.arange(-60, 120) * np.timedelta64(1, "s")
+    price = np.full(len(ts), 100.0)
+    price[61:] = 101.0 + np.arange(len(ts) - 61) * 0.5   # trigger at +1s, keeps rising
+    bid, ask = price - 0.1, price + 0.1
+    cfg = StraddleConfig(distance=1.0, take_profit=100.0, stop_loss=100.0)
+    a = simulate_straddle(ts, price, bid, ask, t0, cfg)
+    b = simulate_straddle(ts, price, bid, ask, t0, cfg, latency_ms=0.0)
+    assert a == b
+    c = simulate_straddle(ts, price, bid, ask, t0, cfg, latency_ms=3000.0)
+    assert c.filled and c.side == 1
+    assert c.entry_index == a.entry_index + 3          # 3 ticks of 1s later
+    assert c.entry_price > a.entry_price               # rising market: later fill is worse

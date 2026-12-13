@@ -39,6 +39,7 @@ def run_grid(
     contracts: int = 3,
     commission_per_contract: float = 5.0,
     slippage_usd: Iterable[float] = (0.0,),
+    latency_ms: float = 0.0,
 ) -> pd.DataFrame:
     """Simulate every (event, config, slippage). Grid values are in dollars for ``contracts``.
 
@@ -53,7 +54,8 @@ def run_grid(
         for d, tp, sl in itertools.product(distances_usd, take_profits_usd, stop_losses_usd):
             cfg = StraddleConfig(d / usd_per_point, tp / usd_per_point, sl / usd_per_point)
             res = simulate_straddle(arr["ts"], arr["price"], arr["bid"], arr["ask"],
-                                    np.datetime64(et.tz_convert("UTC").tz_localize(None), "ns"), cfg)
+                                    np.datetime64(et.tz_convert("UTC").tz_localize(None), "ns"), cfg,
+                                    latency_ms=latency_ms)
             for s in slips:
                 rows.append(
                     dict(sym=sym, event_t=et, distance=d, take_profit=tp, stop_loss=sl, slippage=s,
